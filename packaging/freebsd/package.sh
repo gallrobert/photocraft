@@ -64,8 +64,17 @@ BASENAME="photocraft-$VERSION-freebsd-$ARCH"
 
 echo "==> PhotoCraft $VERSION for FreeBSD $ARCH"
 
-# The release VM has 12 GB; full parallelism on the biggest crates runs it out of memory.
-export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-4}"
+# The release VM has limited RAM. On x86_64 the final PhotoCraft link was
+# SIGKILLed by FreeBSD's memory reclaimer even with the normal job cap.
+# Keep release optimization, but split code generation and avoid whole-crate
+# LTO on that target so rustc's peak memory fits the guest.
+if [[ "$ARCH" == x86_64 ]]; then
+  export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
+  export CARGO_PROFILE_RELEASE_LTO="${CARGO_PROFILE_RELEASE_LTO:-off}"
+  export CARGO_PROFILE_RELEASE_CODEGEN_UNITS="${CARGO_PROFILE_RELEASE_CODEGEN_UNITS:-8}"
+else
+  export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-4}"
+fi
 # The man-and-completions example writes photocraft-cli's man pages and shell completions below. It
 # is built in its own cargo run: built with the binaries, its dev-dependencies' features would be
 # unified into them. cargo reads CARGO_BUILD_TARGET itself, so cross builds need no --target flag.
